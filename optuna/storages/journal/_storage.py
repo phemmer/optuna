@@ -14,6 +14,8 @@ import uuid
 import optuna
 from optuna._typing import JSONSerializable
 from optuna.distributions import BaseDistribution
+from optuna.distributions import CategoricalDistribution
+from optuna.distributions import _merge_categorical_distributions
 from optuna.distributions import check_distribution_compatibility
 from optuna.distributions import distribution_to_json
 from optuna.distributions import json_to_distribution
@@ -587,18 +589,28 @@ class JournalStorageReplayResult:
 
         study_id = self._trial_id_to_study_id[trial_id]
 
+        prev_distribution = None
         for prev_trial_id in self._study_id_to_trial_ids[study_id]:
             prev_trial = self._trials[prev_trial_id]
             if param_name in prev_trial.params.keys():
+                prev_distribution = prev_trial.distributions[param_name]
                 try:
-                    check_distribution_compatibility(
-                        prev_trial.distributions[param_name], distribution
-                    )
+                    check_distribution_compatibility(prev_distribution, distribution)
                 except Exception:
                     if self._is_issued_by_this_worker(log):
                         raise
                     return
                 break
+
+        if (
+            prev_distribution is not None
+            and isinstance(distribution, CategoricalDistribution)
+            and distribution != prev_distribution
+        ):
+            original_distribution = distribution
+            distribution = _merge_categorical_distributions(prev_distribution, distribution)
+            external_value = original_distribution.to_external_repr(param_value_internal)
+            param_value_internal = distribution.to_internal_repr(external_value)
 
         trial = copy.copy(self._trials[trial_id])
         trial.params = {

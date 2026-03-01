@@ -445,19 +445,25 @@ class StorageTestCase:
         # Set params with distributions that do not match previous ones.
         with pytest.raises(ValueError):
             storage.set_trial_param(trial_id_2, "y", 0.5, distribution_z)
-        # Choices in CategoricalDistribution should match including its order.
+        # CategoricalDistribution with the same choices in a different order is allowed.
+        # The persisted ordering is preserved; the internal repr is re-encoded accordingly.
+        storage.set_trial_param(
+            trial_id_2, "y", 2, CategoricalDistribution(choices=("Meguro", "Shibuya", "Ebisu"))
+        )
+        # Index 2 in ("Meguro","Shibuya","Ebisu") is "Ebisu", which is index 1 in the
+        # persisted distribution ("Shibuya","Ebisu","Meguro").
+        assert storage.get_trial_param(trial_id_2, "y") == 1
+        assert storage.get_trial(trial_id_2).params["y"] == "Ebisu"
+        # Choices missing from the persisted distribution still raise.
         with pytest.raises(ValueError):
             storage.set_trial_param(
-                trial_id_2, "y", 2, CategoricalDistribution(choices=("Meguro", "Shibuya", "Ebisu"))
+                trial_id_2, "y", 0, CategoricalDistribution(choices=("Shibuya", "Ebisu"))
             )
 
         storage.set_trial_state_values(trial_id_2, state=TrialState.COMPLETE, values=[0.0])
         # Cannot assign params to finished trial.
         with pytest.raises(UpdateFinishedTrialError):
             storage.set_trial_param(trial_id_2, "y", 2, distribution_y_1)
-        # Check the previous call does not change the params.
-        with pytest.raises(KeyError):
-            storage.get_trial_param(trial_id_2, "y")
         # State should be checked prior to distribution compatibility.
         with pytest.raises(UpdateFinishedTrialError):
             storage.set_trial_param(trial_id_2, "y", 0.4, distribution_z)

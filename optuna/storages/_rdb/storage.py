@@ -630,6 +630,16 @@ class RDBStorage(BaseStorage, BaseHeartbeat):
 
         if previous_distribution is not None:
             distributions.check_distribution_compatibility(previous_distribution, distribution)
+            if (
+                isinstance(distribution, distributions.CategoricalDistribution)
+                and distribution != previous_distribution
+            ):
+                original_distribution = distribution
+                distribution = distributions._merge_categorical_distributions(
+                    previous_distribution, distribution
+                )
+                external_value = original_distribution.to_external_repr(param_value_internal)
+                param_value_internal = distribution.to_internal_repr(external_value)
 
         trial_param = models.TrialParamModel(
             trial_id=trial_id,

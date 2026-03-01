@@ -626,8 +626,9 @@ def check_distribution_compatibility(
     """A function to check compatibility of two distributions.
 
     It checks whether ``dist_old`` and ``dist_new`` are the same kind of distributions.
-    If ``dist_old`` is :class:`~optuna.distributions.CategoricalDistribution`,
-    it further checks ``choices`` are the same between ``dist_old`` and ``dist_new``.
+    For :class:`~optuna.distributions.CategoricalDistribution`, it verifies that all choices
+    present in ``dist_old`` also appear in ``dist_new``. New choices may be added to
+    ``dist_new`` (expansion), but existing choices may not be removed.
     Note that this method is not supposed to be called by library users.
 
     Args:
@@ -652,10 +653,34 @@ def check_distribution_compatibility(
         return
     if not isinstance(dist_new, CategoricalDistribution):
         return
-    if dist_old != dist_new:
-        raise ValueError(
-            CategoricalDistribution.__name__ + " does not support dynamic value space."
-        )
+    if dist_old == dist_new:
+        return
+    # Allow expansion: dist_new may contain new choices not in dist_old.
+    # Raise only if dist_new is missing choices that were in dist_old.
+    for choice in dist_old.choices:
+        try:
+            dist_new.to_internal_repr(choice)
+        except ValueError:
+            raise ValueError(
+                CategoricalDistribution.__name__ + " does not support dynamic value space."
+            )
+
+
+def _merge_categorical_distributions(
+    dist_old: CategoricalDistribution, dist_new: CategoricalDistribution
+) -> CategoricalDistribution:
+    """Return a new CategoricalDistribution that is the union of both.
+
+    The choices from ``dist_old`` appear first (preserving their indices), followed by any
+    choices from ``dist_new`` that were not already in ``dist_old``.
+    """
+    merged = list(dist_old.choices)
+    for choice in dist_new.choices:
+        try:
+            dist_old.to_internal_repr(choice)
+        except ValueError:
+            merged.append(choice)
+    return CategoricalDistribution(merged)
 
 
 def _adjust_discrete_uniform_high(low: float, high: float, step: float) -> float:

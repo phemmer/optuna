@@ -169,6 +169,14 @@ class _CachedStorage(BaseStorage, BaseHeartbeat):
             )
             if cached_dist is None:
                 self._studies[study_id].param_distribution[param_name] = distribution
+            elif (
+                isinstance(distribution, distributions.CategoricalDistribution)
+                and distribution != cached_dist
+            ):
+                # Expansion: update the cached study-level distribution to the merged one.
+                self._studies[study_id].param_distribution[param_name] = (
+                    distributions._merge_categorical_distributions(cached_dist, distribution)
+                )
 
     def get_trial_id_from_study_id_trial_number(self, study_id: int, trial_number: int) -> int:
         key = (study_id, trial_number)

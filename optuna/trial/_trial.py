@@ -391,7 +391,10 @@ class Trial(BaseTrial):
             name:
                 A parameter name.
             choices:
-                Parameter value candidates.
+                Parameter value candidates. New choices may be introduced in later trials
+                (the persisted choice set grows to include them), but previously seen choices
+                cannot be removed. A :exc:`ValueError` is raised if ``choices`` is missing
+                a value that appeared in an earlier trial.
 
         .. seealso::
             :class:`~optuna.distributions.CategoricalDistribution`.
@@ -402,9 +405,6 @@ class Trial(BaseTrial):
         .. seealso::
             :ref:`configurations` tutorial describes more details and flexible usages.
         """
-        # There is no need to call self._check_distribution because
-        # CategoricalDistribution does not support dynamic value space.
-
         return self._suggest(name, CategoricalDistribution(choices=choices))
 
     def report(self, value: float, step: int) -> None:

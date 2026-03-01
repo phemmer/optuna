@@ -201,10 +201,20 @@ class InMemoryStorage(BaseStorage):
 
             study_id = self._trial_id_to_study_id_and_number[trial_id][0]
             # Check param distribution compatibility with previous trial(s).
-            if param_name in self._studies[study_id].param_distribution:
-                distributions.check_distribution_compatibility(
-                    self._studies[study_id].param_distribution[param_name], distribution
-                )
+            old_distribution = self._studies[study_id].param_distribution.get(param_name)
+            if old_distribution is not None:
+                distributions.check_distribution_compatibility(old_distribution, distribution)
+                # If the new distribution is an expanded categorical, merge and re-encode.
+                if (
+                    isinstance(distribution, distributions.CategoricalDistribution)
+                    and distribution != old_distribution
+                ):
+                    original_distribution = distribution
+                    distribution = distributions._merge_categorical_distributions(
+                        old_distribution, distribution
+                    )
+                    external_value = original_distribution.to_external_repr(param_value_internal)
+                    param_value_internal = distribution.to_internal_repr(external_value)
 
             # Set param distribution.
             self._studies[study_id].param_distribution[param_name] = distribution
