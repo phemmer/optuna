@@ -391,10 +391,11 @@ class Trial(BaseTrial):
             name:
                 A parameter name.
             choices:
-                Parameter value candidates. New choices may be introduced in later trials
-                (the persisted choice set grows to include them), but previously seen choices
-                cannot be removed. A :exc:`ValueError` is raised if ``choices`` is missing
-                a value that appeared in an earlier trial.
+                Parameter value candidates. The set of choices may vary across trials:
+                new choices are appended to the persisted set (expansion), and a subset of
+                the persisted choices may be passed to restrict sampling to those values
+                for this trial (restriction). In either case the persisted distribution
+                is left as the full union of all choices ever seen.
 
         .. seealso::
             :class:`~optuna.distributions.CategoricalDistribution`.
@@ -677,7 +678,10 @@ class Trial(BaseTrial):
         distributions.check_distribution_compatibility(relative_distribution, distribution)
 
         param_value = self.relative_params[name]
-        param_value_in_internal_repr = distribution.to_internal_repr(param_value)
+        try:
+            param_value_in_internal_repr = distribution.to_internal_repr(param_value)
+        except ValueError:
+            return False  # pre-sampled value is outside the restricted choices
         return distribution._contains(param_value_in_internal_repr)
 
     def _check_distribution(self, name: str, distribution: BaseDistribution) -> None:

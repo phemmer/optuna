@@ -173,8 +173,8 @@ def test_check_distribution_suggest_categorical(storage_mode: str) -> None:
 
         trial.suggest_categorical("x", [10, 20, 30])
 
-        with pytest.raises(ValueError):
-            trial.suggest_categorical("x", [10, 20])
+        # Restriction (subset of persisted choices) is now allowed.
+        trial.suggest_categorical("x", [10, 20])
 
         with pytest.raises(ValueError):
             trial.suggest_int("x", 10, 20)

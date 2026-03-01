@@ -518,9 +518,15 @@ class TPESampler(BaseSampler):
         for trial in trials:
             params = self._get_params(trial)
             if search_space.keys() <= params.keys():
-                for param_name, distribution in search_space.items():
-                    param = params[param_name]
-                    values[param_name].append(distribution.to_internal_repr(param))
+                try:
+                    trial_values = {
+                        param_name: distribution.to_internal_repr(params[param_name])
+                        for param_name, distribution in search_space.items()
+                    }
+                except ValueError:
+                    continue  # trial chose a value excluded by the current restriction
+                for param_name, value in trial_values.items():
+                    values[param_name].append(value)
         return {k: np.asarray(v) for k, v in values.items()}
 
     def _sample(

@@ -166,13 +166,11 @@ def test_check_distribution_compatibility() -> None:
             EXAMPLE_DISTRIBUTIONS["fl"], EXAMPLE_DISTRIBUTIONS["fd"]
         )
 
-    # Test dynamic value range (CategoricalDistribution).
-    pytest.raises(
-        ValueError,
-        lambda: distributions.check_distribution_compatibility(
-            EXAMPLE_DISTRIBUTIONS["c2"],
-            distributions.CategoricalDistribution(choices=("Roppongi", "Akasaka")),
-        ),
+    # CategoricalDistribution is always compatible regardless of choices
+    # (expansion and restriction are both supported at the storage layer).
+    distributions.check_distribution_compatibility(
+        EXAMPLE_DISTRIBUTIONS["c2"],
+        distributions.CategoricalDistribution(choices=("Roppongi", "Akasaka")),
     )
 
     # Test dynamic value range (except CategoricalDistribution).

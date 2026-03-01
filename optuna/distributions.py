@@ -626,9 +626,9 @@ def check_distribution_compatibility(
     """A function to check compatibility of two distributions.
 
     It checks whether ``dist_old`` and ``dist_new`` are the same kind of distributions.
-    For :class:`~optuna.distributions.CategoricalDistribution`, it verifies that all choices
-    present in ``dist_old`` also appear in ``dist_new``. New choices may be added to
-    ``dist_new`` (expansion), but existing choices may not be removed.
+    For :class:`~optuna.distributions.CategoricalDistribution`, any combination of choices is
+    accepted — ``dist_new`` may add new choices (expansion) or contain only a subset of the
+    persisted choices (restriction). The storage layer handles merging and re-encoding.
     Note that this method is not supposed to be called by library users.
 
     Args:
@@ -653,17 +653,8 @@ def check_distribution_compatibility(
         return
     if not isinstance(dist_new, CategoricalDistribution):
         return
-    if dist_old == dist_new:
-        return
-    # Allow expansion: dist_new may contain new choices not in dist_old.
-    # Raise only if dist_new is missing choices that were in dist_old.
-    for choice in dist_old.choices:
-        try:
-            dist_new.to_internal_repr(choice)
-        except ValueError:
-            raise ValueError(
-                CategoricalDistribution.__name__ + " does not support dynamic value space."
-            )
+    # Both expansion (new choices) and restriction (subset of old choices) are supported.
+    # The storage layer merges and re-encodes as needed.
 
 
 def _merge_categorical_distributions(

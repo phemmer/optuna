@@ -454,11 +454,19 @@ class StorageTestCase:
         # persisted distribution ("Shibuya","Ebisu","Meguro").
         assert storage.get_trial_param(trial_id_2, "y") == 1
         assert storage.get_trial(trial_id_2).params["y"] == "Ebisu"
-        # Choices missing from the persisted distribution still raise.
-        with pytest.raises(ValueError):
-            storage.set_trial_param(
-                trial_id_2, "y", 0, CategoricalDistribution(choices=("Shibuya", "Ebisu"))
-            )
+        # Restriction (subset of persisted choices) is allowed on a fresh trial.
+        # The persisted distribution is unchanged; the internal repr is re-encoded accordingly.
+        trial_id_restrict = storage.create_new_trial(study_id)
+        storage.set_trial_param(
+            trial_id_restrict, "y", 0, CategoricalDistribution(choices=("Shibuya", "Ebisu"))
+        )
+        # Index 0 in ("Shibuya","Ebisu") is "Shibuya", which is index 0 in the
+        # persisted distribution ("Shibuya","Ebisu","Meguro").
+        assert storage.get_trial_param(trial_id_restrict, "y") == 0
+        assert storage.get_trial(trial_id_restrict).params["y"] == "Shibuya"
+        assert storage.get_trial(trial_id_restrict).distributions["y"] == CategoricalDistribution(
+            choices=("Shibuya", "Ebisu", "Meguro")
+        )
 
         storage.set_trial_state_values(trial_id_2, state=TrialState.COMPLETE, values=[0.0])
         # Cannot assign params to finished trial.
@@ -475,7 +483,7 @@ class StorageTestCase:
         assert storage.get_trial_params(trial_id_3) == {"y": "Shinsen"}
 
         # Set params of non-existent trial.
-        non_existent_trial_id = max([trial_id_1, trial_id_2, trial_id_3]) + 1
+        non_existent_trial_id = max([trial_id_1, trial_id_2, trial_id_3, trial_id_restrict]) + 1
         with pytest.raises(KeyError):
             storage.set_trial_param(non_existent_trial_id, "x", 0.1, distribution_x)
 
